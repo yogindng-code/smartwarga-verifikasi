@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Pemeriksaan Surat RT 05</title>
+    <title>Pemeriksaan Surat RT 05 — Uji</title>
+
     <style>
         body {
             font-family: sans-serif;
@@ -12,6 +13,7 @@
             margin: 0;
             padding: 24px;
         }
+
         main {
             max-width: 520px;
             margin: 40px auto;
@@ -19,14 +21,125 @@
             background: white;
             border-radius: 16px;
         }
+
         h1 { color: #17613e; }
+
+        .peringatan {
+            background: #fff3cd;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .hasil {
+            padding: 12px;
+            background: #edf5f0;
+            border-radius: 8px;
+            overflow-wrap: anywhere;
+        }
     </style>
 </head>
+
 <body>
     <main>
         <h1>Pemeriksaan Surat RT 05</h1>
-        <p>Layanan pemeriksaan surat sedang disiapkan.</p>
-        <p>Halaman ini belum dapat memeriksa keaslian surat.</p>
+
+        <p class="peringatan">
+            TAHAP UJI — hanya untuk surat fiktif.
+            Belum dapat digunakan untuk memeriksa surat resmi.
+        </p>
+
+        <div id="hasil" class="hasil" aria-live="polite">
+            Memeriksa kode surat...
+        </div>
+
+        <p>
+            Kode QR dapat disalin. Hasil ini belum membuktikan
+            seluruh isi dokumen tidak diubah dan bukan tanda tangan
+            elektronik tersertifikasi.
+        </p>
     </main>
+
+    <script>
+        const SUPABASE_URL =
+            "https://tpawarhxdwfiyfsucbmj.supabase.co";
+
+        // Tempel PUBLISHABLE KEY di antara tanda kutip berikut.
+        const PUBLISHABLE_KEY = "TEMPEL_PUBLISHABLE_KEY_DI_SINI";
+
+        const hasil = document.getElementById("hasil");
+        const kode = new URLSearchParams(window.location.search).get("kode");
+
+        function tampilkanPesan(pesan) {
+            hasil.textContent = pesan;
+        }
+
+        async function periksaSurat() {
+            const formatUuid =
+                /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+            if (!kode || !formatUuid.test(kode)) {
+                tampilkanPesan("Kode surat tidak ada atau formatnya tidak valid.");
+                return;
+            }
+
+            if (PUBLISHABLE_KEY === "TEMPEL_PUBLISHABLE_KEY_DI_SINI") {
+                tampilkanPesan("Layanan uji belum dikonfigurasi.");
+                return;
+            }
+
+            try {
+                const response = await fetch(
+                    SUPABASE_URL + "/rest/v1/rpc/periksa_surat_uji",
+                    {
+                        method: "POST",
+                        headers: {
+                            "apikey": PUBLISHABLE_KEY,
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({ kode_surat: kode })
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Layanan tidak dapat diakses.");
+                }
+
+                const data = await response.json();
+
+                if (!Array.isArray(data)) {
+                    throw new Error("Jawaban layanan tidak dikenali.");
+                }
+
+                if (data.length === 0) {
+                    tampilkanPesan("Kode surat tidak ditemukan dalam data uji.");
+                    return;
+                }
+
+                const surat = data[0];
+                hasil.replaceChildren();
+
+                const judul = document.createElement("strong");
+                judul.textContent = "Surat ditemukan dalam data uji";
+                hasil.appendChild(judul);
+
+                [
+                    ["Nomor surat", surat.nomor_surat],
+                    ["Tanggal surat", surat.tanggal_surat],
+                    ["Status", surat.status]
+                ].forEach(([label, nilai]) => {
+                    const baris = document.createElement("p");
+                    baris.textContent = label + ": " + nilai;
+                    hasil.appendChild(baris);
+                });
+
+            } catch (error) {
+                tampilkanPesan(
+                    "Pemeriksaan tidak tersedia. Periksa koneksi dan coba lagi."
+                );
+            }
+        }
+
+        periksaSurat();
+    </script>
 </body>
 </html>
